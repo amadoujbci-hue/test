@@ -2,88 +2,131 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mur des idées</title>
+  <title>Connexion & Utilisateurs</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; background: #f6f7fb; color: #222; }
-    form { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
-    input { padding: .6rem; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
-    #texte { flex: 1 1 300px; }
-    button { padding: .6rem 1rem; border: 0; border-radius: 8px; background: #3b5bdb; color: #fff; font-size: 1rem; cursor: pointer; }
-    .idee { background: #fff; border-radius: 10px; padding: .8rem 1rem; margin: .5rem 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; box-shadow: 0 1px 3px #0002; }
-    .auteur { color: #888; font-size: .85rem; margin-top: .2rem; }
-    .vote { background: #edf2ff; color: #3b5bdb; white-space: nowrap; }
-    #statut { color: #888; font-size: .85rem; }
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; background: #f6f7fb; }
+    .box { background: #fff; padding: 1.5rem; border-radius: 10px; box-shadow: 0 1px 3px #0002; margin-bottom: 1.5rem; }
+    form { display: flex; flex-direction: column; gap: .6rem; }
+    input, button { padding: .6rem; border-radius: 6px; border: 1px solid #ccc; font-size: 1rem; }
+    button { background: #3b5bdb; color: #fff; border: 0; cursor: pointer; }
+    button.secondary { background: #868e96; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { border: 1px solid #ddd; padding: .6rem; text-align: left; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
-  <h1>💡 Mur des idées</h1>
-  <p>Proposez une idée et votez pour les meilleures. Tout s'affiche en direct chez tout le monde.</p>
 
-  <form id="form">
-    <input id="texte" placeholder="Votre idée…" minlength="3" maxlength="200" required>
-    <input id="auteur" placeholder="Prénom (facultatif)" maxlength="40">
-    <button>Publier</button>
-  </form>
+  <!-- ZONE NON CONNECTÉE -->
+  <div id="auth-section" class="box">
+    <h2>🔐 Connexion</h2>
+    <form id="form-login">
+      <input id="login-email" type="email" placeholder="Email" required>
+      <input id="login-password" type="password" placeholder="Mot de passe" required>
+      <button>Se connecter</button>
+    </form>
 
-  <p id="statut">Connexion…</p>
-  <div id="liste"></div>
+    <hr style="margin: 1.5rem 0;">
 
-  <script type="module">
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
+    <h2>📝 Créer un compte</h2>
+    <form id="form-signup">
+      <input id="signup-prenom" placeholder="Prénom" required>
+      <input id="signup-nom" placeholder="Nom" required>
+      <input id="signup-email" type="email" placeholder="Email" required>
+      <input id="signup-password" type="password" placeholder="Mot de passe (6 car. min)" minlength="6" required>
+      <button>S'inscrire</button>
+    </form>
+  </div>
 
-    // ⬇️ À remplacer par les valeurs de VOTRE projet Supabase
-    const SUPABASE_URL = 'https://yjkccrcyjbmvoqskwjao.supabase.co'
-    const SUPABASE_KEY = 'sb_publishable_a2Qedt4aN8vvqAp0PgRWag_akpvH4Ts'   // clé PUBLISHABLE uniquement, jamais la clé secrète
+  <!-- ZONE CONNECTÉE -->
+  <div id="app-section" class="box hidden">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <span id="user-info"></span>
+      <button id="btn-logout" class="secondary">Déconnexion</button>
+    </div>
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
-    const liste = document.getElementById('liste')
-    const statut = document.getElementById('statut')
+    <h2>👥 Tableau des utilisateurs</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Prénom</th>
+          <th>Nom</th>
+          <th>Email</th>
+        </tr>
+      </thead>
+      <tbody id="tableau-utilisateurs"></tbody>
+    </table>
+  </div>
 
-    // Lire les idées (les plus votées en premier)
-    async function charger() {
-      const { data, error } = await supabase
-        .from('idees')
-        .select('*')
-        .order('votes', { ascending: false })
-        .order('created_at', { ascending: false })
+<script type="module">
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
 
-      if (error) { statut.textContent = 'Erreur : ' + error.message; return }
+  const SUPABASE_URL = 'https://yjkccrcyjbmvoqskwjao.supabase.co'
+  const SUPABASE_KEY = 'sb_publishable_a2Qedt4aN8vvqAp0PgRWag_akpvH4Ts'
+  const supabase = createClient(SUPABASE_URL, SUPABASE_KEY)
 
-      liste.innerHTML = ''
-      for (const idee of data) {
-        const div = document.createElement('div')
-        div.className = 'idee'
-        div.innerHTML = '<div><div class="t"></div><div class="auteur"></div></div><button class="vote"></button>'
-        // textContent (et non innerHTML) : personne ne peut injecter du code dans la page
-        div.querySelector('.t').textContent = idee.texte
-        div.querySelector('.auteur').textContent = idee.auteur
-        const bouton = div.querySelector('.vote')
-        bouton.textContent = '👍 ' + idee.votes
-        bouton.onclick = () => supabase.rpc('voter', { idee_id: idee.id })
-        liste.appendChild(div)
+  const authSection = document.getElementById('auth-section')
+  const appSection = document.getElementById('app-section')
+  const tbody = document.getElementById('tableau-utilisateurs')
+
+  // 1. Inscription (envoie nom et prénom dans les métadonnées pour le trigger SQL)
+  document.getElementById('form-signup').onsubmit = async (e) => {
+    e.preventDefault()
+    const { error } = await supabase.auth.signUp({
+      email: document.getElementById('signup-email').value.trim(),
+      password: document.getElementById('signup-password').value,
+      options: {
+        data: {
+          prenom: document.getElementById('signup-prenom').value.trim(),
+          nom: document.getElementById('signup-nom').value.trim()
+        }
       }
+    })
+    if (error) alert('Erreur inscription : ' + error.message)
+    else e.target.reset()
+  }
+
+  // 2. Connexion
+  document.getElementById('form-login').onsubmit = async (e) => {
+    e.preventDefault()
+    const { error } = await supabase.auth.signInWithPassword({
+      email: document.getElementById('login-email').value.trim(),
+      password: document.getElementById('login-password').value
+    })
+    if (error) alert('Erreur connexion : ' + error.message)
+  }
+
+  // 3. Déconnexion
+  document.getElementById('btn-logout').onclick = () => supabase.auth.signOut()
+
+  // 4. Charger le tableau des utilisateurs
+  async function chargerUtilisateurs() {
+    const { data, error } = await supabase.from('utilisateurs').select('*').order('nom')
+    if (error) return console.error(error)
+
+    tbody.innerHTML = ''
+    for (const u of data) {
+      const tr = document.createElement('tr')
+      tr.innerHTML = `<td class="p"></td><td class="n"></td><td class="e"></td>`
+      tr.querySelector('.p').textContent = u.prenom
+      tr.querySelector('.n').textContent = u.nom
+      tr.querySelector('.e').textContent = u.email
+      tbody.appendChild(tr)
     }
+  }
 
-    // Ajouter une idée
-    document.getElementById('form').onsubmit = async (e) => {
-      e.preventDefault()
-      const texte = document.getElementById('texte').value.trim()
-      const auteur = document.getElementById('auteur').value.trim() || 'Anonyme'
-      const { error } = await supabase.from('idees').insert({ texte, auteur })
-      if (error) { statut.textContent = 'Erreur : ' + error.message; return }
-      e.target.reset()
+  // 5. Écouter les changements d'état (connecté / déconnecté)
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (session) {
+      authSection.classList.add('hidden')
+      appSection.classList.remove('hidden')
+      document.getElementById('user-info').textContent = `Connecté : ${session.user.email}`
+      chargerUtilisateurs()
+    } else {
+      authSection.classList.remove('hidden')
+      appSection.classList.add('hidden')
     }
-
-    // Temps réel : chaque ajout ou vote, chez n'importe qui, recharge la liste
-    supabase
-      .channel('mur')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'idees' }, charger)
-      .subscribe((etat) => {
-        statut.textContent = etat === 'SUBSCRIBED' ? '🟢 En direct' : 'État : ' + etat
-      })
-
-    charger()
-  </script>
+  })
+</script>
 </body>
 </html>
